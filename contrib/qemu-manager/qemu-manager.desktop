@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=QEMU Virtual Machine Manager
+Comment=Create and run QEMU virtual machines
+Exec=qemu-manager
+Icon=computer
+Terminal=false
+Categories=System;Emulator;Virtualization;

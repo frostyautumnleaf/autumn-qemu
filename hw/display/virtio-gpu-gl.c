@@ -113,6 +113,8 @@ static void virtio_gpu_gl_device_realize(DeviceState *qdev, Error **errp)
     VirtIOGPUGL *gl = VIRTIO_GPU_GL(g);
     void *map;
 #endif
+    size_t i;
+    bool venus_available = false;
 
 #if HOST_BIG_ENDIAN
     error_setg(errp, "virgl is not supported on bigendian platforms");
@@ -136,6 +138,22 @@ static void virtio_gpu_gl_device_realize(DeviceState *qdev, Error **errp)
 
     g->parent_obj.conf.flags |= (1 << VIRTIO_GPU_FLAG_VIRGL_ENABLED);
     g->capset_ids = virtio_gpu_virgl_get_capsets(g);
+    if (virtio_gpu_venus_enabled(g->parent_obj.conf)) {
+        for (i = 0; i < g->capset_ids->len; i++) {
+            if (g_array_index(g->capset_ids, uint32_t, i) ==
+                VIRTIO_GPU_CAPSET_VENUS) {
+                venus_available = true;
+                break;
+            }
+        }
+        if (!venus_available) {
+            error_setg(errp,
+                       "Venus was requested but virglrenderer does not provide it");
+            g_array_unref(g->capset_ids);
+            g->capset_ids = NULL;
+            return;
+        }
+    }
     VIRTIO_GPU_BASE(g)->virtio_config.num_capsets = g->capset_ids->len;
 
 #if VIRGL_VERSION_MAJOR >= 1
@@ -195,7 +213,7 @@ static void virtio_gpu_gl_device_unrealize(DeviceState *qdev)
 
     gl->renderer_state = RS_START;
 
-    g_array_unref(g->capset_ids);
+    g_clear_pointer(&g->capset_ids, g_array_unref);
 
     /*
      * It is not guaranteed that the memory region will be finalized

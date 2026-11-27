@@ -105,6 +105,55 @@ of virtio-gpu host memory window. This is typically between 256M and 8G.
 
 .. _venus: https://docs.mesa3d.org/drivers/venus.html
 
+Recommended Vulkan mode for Linux guests
+----------------------------------------
+
+The ``virtio-gpu-venus-pci`` device is a per-VM preset for Vulkan acceleration
+through Venus. It enables blob resources and an 8 GiB host-visible memory
+window. Override the window size with ``hostmem`` if needed:
+
+.. parsed-literal::
+    -device virtio-gpu-venus-pci
+    -device virtio-gpu-venus-pci,hostmem=4G
+
+For example, start an x86_64 Linux guest with KVM and the GTK display backend:
+
+.. code-block:: bash
+
+    qemu-system-x86_64 \
+      -machine q35 \
+      -accel kvm \
+      -cpu host \
+      -device virtio-gpu-venus-pci \
+      -vga none \
+      -display gtk,gl=on
+
+On a host with an NVIDIA discrete GPU and an Intel CPU, use a Linux 6.16 or
+newer kernel and QEMU 11 or newer, and enable guest PAT handling:
+
+.. code-block:: bash
+
+    -accel kvm,honor-guest-pat=on
+
+The host needs Linux 6.13 or newer, virglrenderer 1.0.0 or newer built with
+Venus support, and an NVIDIA proprietary driver version 570.86 or newer. The
+guest needs Linux 5.16 or newer and Mesa 24.2 or newer. See the `Venus`
+documentation_ for the current driver and kernel matrix.
+
+Venus uses the host Vulkan driver to render guest Vulkan commands, so the
+NVIDIA device remains available to the host desktop. It gives the guest a
+VirtIO GPU and does not expose the NVIDIA PCI device or its proprietary
+driver. CUDA is not exposed; applications in the guest must use Vulkan or
+another API supported by the guest driver. Venus acceleration is for Linux
+guests with Mesa support.
+
+The preset is available when QEMU is built with ``--enable-opengl`` and
+``--enable-virglrenderer`` against virglrenderer 1.0.0 or newer. If the host
+or guest does not meet the Venus requirements, use ``virtio-gpu-gl-pci`` for
+VirGL OpenGL acceleration or ``virtio-gpu-pci`` for a basic 2D display.
+
+.. _documentation: https://docs.mesa3d.org/drivers/venus.html
+
 DRM native context is supported since release of `virglrenderer`_ v1.0.0
 using `drm`_ protocol.  ``DRM`` virtio-gpu capability set ("capset") requires
 host blob support (``hostmem`` and ``blob`` fields) and should be enabled

@@ -1944,6 +1944,35 @@ if get_option('gtk') \
   endif
 endif
 
+# The VM manager is a separate GTK 4 application.  It uses PyGObject at
+# runtime, so only install it when both the GTK 4 libraries and bindings are
+# available.  Keep it optional to avoid adding a GTK 4 requirement to QEMU.
+qemu_manager_enabled = false
+qemu_manager_option = get_option('qemu_manager')
+if qemu_manager_option.enabled() and not have_tools
+  error('qemu-manager requires QEMU system binaries and qemu-img')
+endif
+if host_os == 'linux' and have_tools and qemu_manager_option.allowed()
+  gtk4_manager = dependency('gtk4', version: '>=4.10.0',
+                            required: qemu_manager_option)
+  if gtk4_manager.found()
+    manager_python = find_program('/usr/bin/python3', required: false)
+    if not manager_python.found()
+      manager_python = python
+    endif
+    manager_pygi_check = run_command(
+      manager_python, '-c',
+      'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk',
+      check: false)
+    qemu_manager_enabled = manager_pygi_check.returncode() == 0
+  endif
+  if qemu_manager_option.enabled() and not qemu_manager_enabled
+    error('qemu-manager requires GTK 4.10+ and Python PyGObject GTK 4 bindings')
+  endif
+elif qemu_manager_option.enabled() and host_os != 'linux'
+  error('qemu-manager is currently supported on Linux hosts only')
+endif
+
 x11 = dependency('x11', method: 'pkg-config', required: gtkx11.found())
 
 png = not_found
@@ -4682,6 +4711,9 @@ subdir('tools')
 subdir('pc-bios')
 subdir('docs')
 subdir('pyvenv')
+if qemu_manager_enabled
+  subdir('contrib/qemu-manager')
+endif
 # Tests are disabled on emscripten because they rely on host features that aren't
 # supported by emscripten (e.g. fork and unix socket).
 tcg_tests_summary = {}
@@ -4958,6 +4990,7 @@ summary_info += {'D-Bus display':     dbus_display}
 summary_info += {'SDL support':       sdl}
 summary_info += {'SDL image support': sdl_image}
 summary_info += {'GTK support':       gtk}
+summary_info += {'GTK4 VM manager':   qemu_manager_enabled}
 summary_info += {'pixman':            pixman}
 summary_info += {'VTE support':       vte}
 summary_info += {'PNG support':       png}
